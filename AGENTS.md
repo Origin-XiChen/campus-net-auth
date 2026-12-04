@@ -164,6 +164,8 @@ git grep -nE "\b[0-9]{10}\b" -- .      # 人工确认全是占位值/时间戳/�
    ```
    脚本先用 `vpk download github` 把上一版完整包拉到输出目录，`vpk pack` 据此生成
    `CampusNetAuth-<版本>-delta.nupkg`；同版本重建或离线构建加 `-NoDelta`（只出完整包）。
+   网络很慢时可加 `-Baseline <上一版 full.nupkg 路径>` 跳过下载（可用已安装应用目录
+   `packages` 里的缓存包，先用 `releases.win.json` 里的哈希确认内容一致）。
    同版本资产修订用 `-NoDelta` 重建时没有 delta，上传命令要去掉 delta 文件并加 `--clobber` 替换旧资产。
    公开仓库匿名即可拉取，频繁构建可设 `GH_TOKEN` / `GITHUB_TOKEN` 避免 API 限流。
    产物在 `csharp/dist/releases/`：`CampusNetAuth-Installer.exe`（自绘引导器）、

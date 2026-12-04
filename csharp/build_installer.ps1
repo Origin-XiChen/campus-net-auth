@@ -1,10 +1,12 @@
 # Build a self-contained publish and a Velopack installer (per-user, x64).
-# Usage: powershell -ExecutionPolicy Bypass -File build_installer.ps1 [-Version 1.0.0-preview.3] [-NoDelta]
+# Usage: powershell -ExecutionPolicy Bypass -File build_installer.ps1 [-Version 1.0.0-preview.3] [-NoDelta] [-Baseline <prev-full.nupkg>]
 # Delta 更新：默认先拉取上一版完整包，vpk pack 会据此生成 <版本>-delta.nupkg；
 # 同版本重建或离线构建请加 -NoDelta（只出完整包）。
+# 网络受限时可传 -Baseline 指定本地上一版完整包（如安装目录 packages 下的缓存包），跳过下载。
 param(
     [string]$Version = "",
     [switch]$NoDelta,
+    [string]$Baseline = "",
     [string]$RepoUrl = "https://github.com/Origin-XiChen/campus-net-auth"
 )
 
@@ -28,25 +30,41 @@ New-Item -ItemType Directory -Path $releases | Out-Null
 # vpk pack 只有在输出目录里能看到上一版完整包时才会生成 delta。
 # 本地构建通常已发布过上一版，直接拉取即可；拉取失败时降级为只出完整包。
 if (-not $NoDelta) {
-    $vpk = Join-Path $dotnetRoot "tools\vpk.exe"
-    $tokenArgs = @()
-    if ($env:GH_TOKEN) { $tokenArgs = @("--token", $env:GH_TOKEN) }
-    elseif ($env:GITHUB_TOKEN) { $tokenArgs = @("--token", $env:GITHUB_TOKEN) }
-    Write-Host "Fetching previous release for delta generation..."
-    & $vpk download github -o $releases --repoUrl $RepoUrl @tokenArgs
-    if ($LASTEXITCODE -ne 0) {
-        Write-Warning "Previous release download failed; building full package only."
+    if ($Baseline) {
+        if (-not (Test-Path $Baseline)) { throw "Baseline package not found: $Baseline" }
+        $baseItem = Get-Item $Baseline
+        if ($baseItem.Name -match '-(\d[0-9A-Za-z.\-]*)-full\.nupkg$') {
+            $prevVersion = $matches[1]
+            if ($prevVersion -eq $Version) {
+                Write-Warning "Baseline is the same version ($Version); skipping delta baseline."
+            } else {
+                Copy-Item $baseItem.FullName (Join-Path $releases $baseItem.Name) -Force
+                Write-Host "Delta baseline (local): $($baseItem.Name)"
+            }
+        } else {
+            throw "Baseline file name must look like <id>-<version>-full.nupkg: $($baseItem.Name)"
+        }
     } else {
-        # vpk download 只拉上一个完整包，不写清单；从文件名判断基线版本。
-        $baseline = Get-ChildItem $releases -Filter "*-full.nupkg" -ErrorAction SilentlyContinue |
-            Select-Object -First 1
-        if ($baseline) {
-            $prevVersion = $null
-            if ($baseline.Name -match '-(\d[0-9A-Za-z.\-]*)-full\.nupkg$') { $prevVersion = $matches[1] }
-            if ($prevVersion) { Write-Host "Delta baseline: v$prevVersion" }
-            if ($prevVersion -and $prevVersion -eq $Version) {
-                Write-Warning "Latest release is the same version ($Version); skipping delta baseline."
-                Remove-Item $baseline.FullName -Force
+        $vpk = Join-Path $dotnetRoot "tools\vpk.exe"
+        $tokenArgs = @()
+        if ($env:GH_TOKEN) { $tokenArgs = @("--token", $env:GH_TOKEN) }
+        elseif ($env:GITHUB_TOKEN) { $tokenArgs = @("--token", $env:GITHUB_TOKEN) }
+        Write-Host "Fetching previous release for delta generation..."
+        & $vpk download github -o $releases --repoUrl $RepoUrl @tokenArgs
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warning "Previous release download failed; building full package only."
+        } else {
+            # vpk download 只拉上一个完整包，不写清单；从文件名判断基线版本。
+            $baseline = Get-ChildItem $releases -Filter "*-full.nupkg" -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+            if ($baseline) {
+                $prevVersion = $null
+                if ($baseline.Name -match '-(\d[0-9A-Za-z.\-]*)-full\.nupkg$') { $prevVersion = $matches[1] }
+                if ($prevVersion) { Write-Host "Delta baseline: v$prevVersion" }
+                if ($prevVersion -and $prevVersion -eq $Version) {
+                    Write-Warning "Latest release is the same version ($Version); skipping delta baseline."
+                    Remove-Item $baseline.FullName -Force
+                }
             }
         }
     }
