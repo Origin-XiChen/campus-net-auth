@@ -213,6 +213,54 @@ public static class ConfigTests
     }
 }
 
+public static class UpdateMirrorTests
+{
+    public static void ListAndUrl()
+    {
+        Assert.Equal("github", UpdateMirrors.Find(null)!.Id, "空 id 回落直连");
+        Assert.Equal("github", UpdateMirrors.Find("")!.Id, "空串回落直连");
+        Assert.Equal("ghfast", UpdateMirrors.Find(" GHFAST ")!.Id, "忽略大小写与空白");
+        Assert.IsNull(UpdateMirrors.Find("evil/../x"), "未知 id");
+
+        var direct = UpdateMirrors.BuildAssetUrl(
+            UpdateMirrors.Direct, "1.0.5", UpdateMirrors.AssetFileName("1.0.5"));
+        Assert.Equal(
+            "https://github.com/Origin-XiChen/campus-net-auth/releases/download/V1.0.5/CampusNetAuth-1.0.5-full.nupkg",
+            direct, "直连资产地址");
+
+        var mirror = UpdateMirrors.Find("ghfast")!;
+        Assert.Equal(
+            "https://ghfast.top/https://github.com/Origin-XiChen/campus-net-auth/releases/download/V1.0.4/CampusNetAuth-1.0.4-delta.nupkg",
+            UpdateMirrors.BuildAssetUrl(mirror, "1.0.4", "CampusNetAuth-1.0.4-delta.nupkg"),
+            "镜像资产地址");
+    }
+
+    public static void VersionValidation()
+    {
+        Assert.True(UpdateMirrors.IsValidVersion("1.0.5"), "正式版本号");
+        Assert.True(UpdateMirrors.IsValidVersion("1.0.5-preview.1"), "预发布版本号");
+        Assert.False(UpdateMirrors.IsValidVersion(""), "空版本号");
+        Assert.False(UpdateMirrors.IsValidVersion("1.0.5/../x"), "路径穿越");
+        Assert.False(UpdateMirrors.IsValidVersion("1.0.5?x=y"), "查询串注入");
+        Assert.False(UpdateMirrors.IsValidVersion(new string('1', 33)), "超长版本号");
+    }
+
+    public static void ConfigSanitizesMirror()
+    {
+        var cfg = Config.Defaults();
+        Assert.Equal("github", Config.Sanitize(cfg).GetString("update_mirror"), "默认直连");
+
+        cfg["update_mirror"] = "ghfast";
+        Assert.Equal("ghfast", Config.Sanitize(cfg).GetString("update_mirror"), "已知线路保留");
+
+        cfg["update_mirror"] = "unknown-proxy";
+        Assert.Equal("github", Config.Sanitize(cfg).GetString("update_mirror"), "未知线路回落");
+
+        cfg["update_mirror"] = 123;
+        Assert.Equal("github", Config.Sanitize(cfg).GetString("update_mirror"), "非字符串回落");
+    }
+}
+
 public static class CryptoExtraTests
 {
     public static void LoginPlainDefaultMac()

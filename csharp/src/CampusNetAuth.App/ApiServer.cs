@@ -201,14 +201,24 @@ public sealed class ApiServer : IDisposable
                     ["error"] = error,
                 });
             }
+            case "/api/update/mirrors":
+                // 线路测速：安装版才支持；绿色版走 UpdateCheck 的资产直链
+                return JsonResponse(UpdateMirrorDownloader.Test(
+                    request.QueryValue("version"),
+                    request.QueryValue("force") == "1"));
             case "/api/update/install":
+            {
+                var mirror = UpdateMirrors.Find(request.QueryValue("mirror"))?.Id
+                             ?? UpdateMirrors.Direct.Id;
                 return JsonResponse(new JsonObject
                 {
                     // 下载任务只保留一个：弹窗重开/重复点击时复用同一次下载，避免 Velopack 锁冲突
                     ["id"] = AppInfo.IsInstalled
-                        ? StartTask(VelopackUpdater.DownloadAndApply, "update_install", reuseRunning: true)
+                        ? StartTask(() => VelopackUpdater.DownloadAndApply(mirror),
+                            "update_install", reuseRunning: true)
                         : StartTask(UpdateInstallTask, "update_install", reuseRunning: true),
                 });
+            }
             case "/api/upgrade/apply":
                 return JsonResponse(new JsonObject { ["id"] = StartTask(UpgradeTask, "upgrade") });
             case "/api/self-test":

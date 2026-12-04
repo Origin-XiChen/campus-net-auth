@@ -86,10 +86,33 @@ internal static class VelopackUpdater
         }
     }
 
-    private static UpdateManager Manager() =>
-        new(new GithubSource($"https://github.com/{AppInfo.GitHubRepo}", null,
+    private static UpdateManager Manager(string? mirrorId = null)
+    {
+        var github = new GithubSource($"https://github.com/{AppInfo.GitHubRepo}", null,
             // 预发布构建才收预发布 Release；正式版只看 latest
-            AppInfo.Version.Contains('-')));
+            AppInfo.Version.Contains('-'));
+        // 清单永远走 GitHub；镜像只接管资产下载，未知线路回落直连
+        var mirror = UpdateMirrors.Find(mirrorId);
+        IUpdateSource source = mirror is { Prefix.Length: > 0 }
+            ? new MirrorUpdateSource(github, mirror)
+            : github;
+        return new UpdateManager(source);
+    }
+
+    private static void SaveMirrorChoice(string mirrorId)
+    {
+        try
+        {
+            var cfg = Config.Load();
+            if (cfg.GetString("update_mirror") == mirrorId) return;
+            cfg["update_mirror"] = mirrorId;
+            Config.Save(cfg);
+        }
+        catch (Exception e)
+        {
+            Log.Debug("保存更新线路失败: {0}", e.Message);
+        }
+    }
 
     public static (bool Ok, string Message, UpdateInfo? Update) Check()
     {
@@ -219,7 +242,7 @@ internal static class VelopackUpdater
     }
 
     /// <summary>下载并应用更新（会重启应用；调用方应在后台任务里跑）。</summary>
-    public static string DownloadAndApply()
+    public static string DownloadAndApply(string? mirrorId = null)
     {
         if (!AppInfo.IsInstalled) return "开发态不支持内置更新";
         // UI 弹窗被误关后可能重复点「下载」，同一进程只允许一个 Velopack 操作
@@ -227,12 +250,15 @@ internal static class VelopackUpdater
             return "更新已在进行中，请稍候…";
         try
         {
+            var mirror = UpdateMirrors.Find(mirrorId);
+            if (mirror != null) SaveMirrorChoice(mirror.Id);
             try
             {
-                var mgr = Manager();
+                var mgr = Manager(mirror?.Id);
                 var update = mgr.CheckForUpdatesAsync().GetAwaiter().GetResult();
                 if (update == null) return "已是最新版本";
                 var (total, phase, delta) = ExpectedDownload(update);
+                Log.Info("更新下载线路：{0}", mirror?.Name ?? "GitHub 直连");
                 var clock = Stopwatch.StartNew();
                 long lastBytes = 0;
                 var lastMs = 0.0;
@@ -257,7 +283,11 @@ internal static class VelopackUpdater
                 SetProgress(100, total, total, speed, "校验安装");
                 Log.Info("更新包已下载，准备重启应用：v{0}", update.TargetFullRelease.Version);
                 SetProgress(100, total, total, speed, "正在重启");
-                mgr.ApplyUpdatesAndRestart(update.TargetFullRelease);
+                // ApplyUpdatesAndRestart 默认不带 --silent，Update.exe 会弹原生进度窗口；
+                // 这里显式静默，应用仍需自行退出，更新器会在进程退出后接管。
+                mgr.WaitExitThenApplyUpdates(update.TargetFullRelease, silent: true, restart: true,
+                    restartArgs: Array.Empty<string>());
+                Environment.Exit(0);
                 return "更新已下载，正在重启应用";
             }
             catch (Exception e)

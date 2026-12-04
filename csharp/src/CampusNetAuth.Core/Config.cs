@@ -61,6 +61,7 @@ public static class Config
             },
             ["pin_pubkey"] = true,
             ["proxy_guard"] = "auto",
+            ["update_mirror"] = "github",
             ["log_level"] = "INFO",
         };
     }
@@ -225,6 +226,10 @@ public static class Config
 
         var pg = cfg.GetString("proxy_guard", "auto").Trim().ToLowerInvariant();
         cfg["proxy_guard"] = pg is "auto" or "off" ? pg : "auto";
+
+        // 镜像 id 只在已知列表内保留，未知/空值一律回落直连
+        cfg["update_mirror"] = UpdateMirrors.Find(cfg.GetString("update_mirror"))?.Id
+                               ?? UpdateMirrors.Direct.Id;
 
         return cfg;
     }

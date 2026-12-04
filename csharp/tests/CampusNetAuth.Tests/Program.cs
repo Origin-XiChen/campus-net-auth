@@ -144,6 +144,9 @@ public static class Program
         Run("配置归一（坏值回落）", ConfigTests.SanitizeFallsBack);
         Run("配置归一（hints）", ConfigTests.SanitizeHints);
         Run("配置归一（边界钳制）", ConfigTests.SanitizeClamps);
+        Run("更新镜像（列表/URL）", UpdateMirrorTests.ListAndUrl);
+        Run("更新镜像（版本号白名单）", UpdateMirrorTests.VersionValidation);
+        Run("配置归一（更新线路）", UpdateMirrorTests.ConfigSanitizesMirror);
         Run("密码明文中 mac 缺省", CryptoExtraTests.LoginPlainDefaultMac);
         Run("登录页判定（学生页/管理台）", HtmlTests.LooksLikeLoginPage);
         Run("input 解析（id 优先、name 回退）", HtmlTests.ParseInputs);

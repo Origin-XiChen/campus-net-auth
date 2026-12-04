@@ -254,9 +254,13 @@ input{font-family:inherit;font-size:inherit}
   color:#7a4d0b;border-radius:var(--radius-md);padding:10px 14px;
   font-size:12px;line-height:1.65;margin-bottom:16px;
 }
-/* 更新下载进度：细进度条 + 百分比/速度/已下载 */
-.update-progress{margin:2px 0 14px;padding:10px 12px;background:var(--primary-50);
-  border:1px solid rgba(0,122,255,.18);border-radius:var(--radius-md)}
+/* 更新下载进度：细进度条 + 百分比/速度/已下载（展开时动画，避免弹窗高度骤跳） */
+.update-progress{margin:0;padding:0 12px;background:var(--primary-50);
+  border:1px solid rgba(0,122,255,.18);border-radius:var(--radius-md);
+  max-height:0;opacity:0;overflow:hidden;
+  transition:max-height .3s cubic-bezier(.22,1,.36,1),opacity .2s ease,
+    margin .3s ease,padding .3s ease}
+.update-progress.show{max-height:110px;opacity:1;margin:2px 0 14px;padding:10px 12px}
 .update-bar{height:6px;background:rgba(0,122,255,.15);border-radius:3px;overflow:hidden}
 .update-bar i{display:block;height:100%;width:0;background:var(--primary);
   border-radius:3px;transition:width .35s ease}
@@ -347,11 +351,13 @@ input{font-family:inherit;font-size:inherit}
 .modal-actions .btn{min-width:88px}
 /* 更新公告弹窗 */
 .update-modal{width:600px;max-width:calc(100vw - 48px)}
-.update-vers{display:flex;justify-content:space-between;gap:10px;margin-top:8px;
-  font-size:12px;color:var(--muted)}
-.update-notes{margin-top:12px;max-height:300px;overflow:auto;white-space:normal;
+.update-vers{display:block;margin-top:8px;font-size:12px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 公告区固定高度：加载/换版本时弹窗尺寸不跳 */
+.update-notes{margin-top:12px;height:min(250px,36vh);overflow:auto;white-space:normal;
   font-size:12.5px;line-height:1.7;color:#333;background:#f7f7f9;
-  border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+  border:1px solid var(--border);border-radius:12px;padding:12px 14px;
+  box-sizing:border-box}
 .update-notes.loading{color:var(--muted)}
 .update-notes > :first-child{margin-top:0}
 .update-notes > :last-child{margin-bottom:0}
@@ -379,6 +385,52 @@ input{font-family:inherit;font-size:inherit}
 .update-status.show{display:block}
 .update-status.err{background:var(--danger-50);color:var(--danger)}
 .update-status.ok{background:var(--success-50);color:var(--success)}
+/* 下载线路：常驻一行摘要，明细放进底部抽屉，弹窗高度保持不变 */
+.update-mirror-bar{display:flex;align-items:center;gap:8px;margin-top:12px;
+  padding:0 12px;height:42px;box-sizing:border-box;
+  border:1px solid var(--border);border-radius:10px;background:#fafafc}
+.um-label{flex:none;font-size:12px;font-weight:600;color:var(--text)}
+.um-value{flex:1;min-width:0;font-size:12px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.um-change{flex:none;padding:4px 10px;font-size:11px}
+
+/* 底部抽屉：固定高度 + 内部滚动，内容变化不带动弹窗布局 */
+.sheet-mask{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-end;
+  background:rgba(0,0,0,.32);opacity:0;pointer-events:none;
+  transition:opacity .22s ease}
+.sheet-mask.show{opacity:1;pointer-events:auto}
+.sheet{width:100%;height:min(400px,72vh);box-sizing:border-box;
+  display:flex;flex-direction:column;padding:10px 18px 16px;
+  background:var(--card);border-radius:18px 18px 0 0;
+  box-shadow:0 -8px 40px rgba(0,0,0,.18);
+  transform:translateY(26px);opacity:0;
+  transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.sheet-mask.show .sheet{transform:translateY(0);opacity:1}
+.sheet-grab{flex:none;width:38px;height:4px;border-radius:2px;
+  background:#d7d7dc;margin:0 auto 10px}
+.sheet-head{flex:none;display:flex;align-items:center;gap:8px}
+.sheet-title{flex:1;font-size:14px;font-weight:700;color:var(--text)}
+.sheet-retest{flex:none;padding:4px 10px;font-size:11px}
+.sheet-hint{flex:none;margin-top:2px;font-size:11px;color:var(--muted)}
+.mirror-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;
+  gap:6px;margin-top:10px}
+.mirror-row{flex:none;display:flex;align-items:center;gap:8px;
+  padding:9px 12px;border:1px solid var(--border);border-radius:10px;
+  background:var(--card);cursor:pointer;
+  transition:border-color .15s,box-shadow .15s}
+.mirror-row:hover{border-color:rgba(0,122,255,.35)}
+.mirror-row.on{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-50)}
+.mirror-row.dead{opacity:.55;cursor:not-allowed}
+.mirror-row input{margin:0;accent-color:var(--primary);flex:none}
+.mirror-name{flex:1;min-width:0;font-size:12.5px;font-weight:600;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mirror-speed{flex:none;font-size:11px;color:var(--muted);white-space:nowrap}
+.mirror-badge{flex:none;font-size:10px;font-weight:600;color:var(--primary);
+  background:var(--primary-50);border-radius:6px;padding:1px 5px}
+.mirror-testing{flex:none;display:flex;align-items:center;gap:8px;
+  padding:8px 2px;font-size:12px;color:var(--muted)}
+.sheet-note{flex:none;margin-top:8px;font-size:11px;color:var(--muted2);
+  line-height:1.5}
 
 /* ---------- 气泡通知 ---------- */
 .toast{
@@ -571,7 +623,7 @@ input{font-family:inherit;font-size:inherit}
               </div>
             </div>
             <div class="card-sub" id="updateSub">自动检查 GitHub Release（只检查，不下载）</div>
-            <div class="update-progress" id="updateProgress" style="display:none">
+            <div class="update-progress" id="updateProgress">
               <div class="update-bar"><i id="updateBar"></i></div>
               <div class="update-meta">
                 <span id="updatePct">0%</span>
@@ -743,7 +795,12 @@ input{font-family:inherit;font-size:inherit}
     <div class="modal-title" id="updateModalTitle">发现新版本</div>
     <div class="update-vers" id="updateModalVers"></div>
     <div class="update-notes loading" id="updateModalNotes">正在加载更新公告…</div>
-    <div class="update-progress" id="updMProgress" style="display:none">
+    <div class="update-mirror-bar" id="updMirrorBar" style="display:none">
+      <span class="um-label">下载线路</span>
+      <span class="um-value" id="updMirrorValue">正在测速…</span>
+      <button class="btn btn-ghost um-change" id="updMirrorOpen" type="button">选择</button>
+    </div>
+    <div class="update-progress" id="updMProgress">
       <div class="update-bar"><i id="updMBar"></i></div>
       <div class="update-meta">
         <span id="updMPct">0%</span>
@@ -756,6 +813,20 @@ input{font-family:inherit;font-size:inherit}
       <button class="btn btn-ghost" id="updateLater">稍后</button>
       <button class="btn btn-primary" id="updateNow">立即更新</button>
     </div>
+  </div>
+</div>
+
+<!-- 下载线路抽屉：从底部上提，固定高度，测速结果只更新列表内容 -->
+<div class="sheet-mask" id="mirrorSheetMask">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <span class="sheet-title">选择下载线路</span>
+      <button class="btn btn-ghost sheet-retest" id="mirrorRetest" type="button">重新测速</button>
+    </div>
+    <div class="sheet-hint" id="mirrorSheetHint">正在测速…</div>
+    <div class="mirror-list" id="mirrorSheetList"></div>
+    <div class="sheet-note">测速每条线路约消耗 256 KB；更新包完整性仍以 GitHub 清单的 SHA256 校验，镜像失败会自动回退直连。</div>
   </div>
 </div>
 
@@ -922,6 +993,148 @@ function setModalProgress(p){
   $('#updMBytes').textContent = (p && p.total > 0)
     ? (fmtBytes(p.downloaded) + ' / ' + fmtBytes(p.total)) : '';
 }
+
+/* ---------- 下载线路（测速 + 底部抽屉选择，弹窗高度保持稳定） ---------- */
+let updMirrorUpd = null;
+let updMirrorData = null;
+let updMirrorSel = 'github';
+let updMirrorLoading = false;
+
+const mirrorSheetOpen = () => $('#mirrorSheetMask').classList.contains('show');
+function closeMirrorSheet(){ $('#mirrorSheetMask').classList.remove('show'); }
+
+function mirrorLabel(m){
+  if (!m) return updMirrorSel === 'github' ? 'GitHub 直连' : updMirrorSel;
+  return m.name + ((m.ok && m.speed > 0) ? ' · ' + fmtBytes(m.speed) + '/s' : '');
+}
+function setMirrorBar(){
+  if (!updMirrorData && !updMirrorLoading) return;
+  if (updMirrorLoading){
+    $('#updMirrorValue').textContent = '正在测速…';
+    return;
+  }
+  const list = (updMirrorData && updMirrorData.mirrors) || [];
+  $('#updMirrorValue').textContent = mirrorLabel(list.find(m => m.id === updMirrorSel));
+}
+
+function renderMirrorSheet(){
+  const list = $('#mirrorSheetList');
+  const hint = $('#mirrorSheetHint');
+  if (updMirrorLoading || !updMirrorData){
+    list.innerHTML = '<div class="mirror-testing"><span class="spin dark"></span>'
+      + '正在测试各线路速度（约 256 KB/条）…</div>';
+    hint.textContent = '正在测速…';
+    return;
+  }
+  const mirrors = Array.isArray(updMirrorData.mirrors) ? updMirrorData.mirrors : [];
+  const alive = mirrors.filter(m => m.ok).sort((a, b) => (b.speed || 0) - (a.speed || 0));
+  const fastest = (alive.length && alive[0].speed > 0) ? alive[0].id : '';
+  list.innerHTML = '';
+  mirrors.forEach(m => {
+    const row = document.createElement('label');
+    row.className = 'mirror-row' + (m.ok ? '' : ' dead') + (m.id === updMirrorSel ? ' on' : '');
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'updMirror';
+    radio.value = m.id;
+    radio.checked = m.id === updMirrorSel;
+    radio.disabled = !m.ok;
+    const name = document.createElement('span');
+    name.className = 'mirror-name';
+    name.textContent = m.name;
+    const speed = document.createElement('span');
+    speed.className = 'mirror-speed';
+    speed.textContent = m.ok
+      ? ((m.speed > 0) ? fmtBytes(m.speed) + '/s' : '可用')
+      : (m.error || '不可用');
+    row.appendChild(radio);
+    row.appendChild(name);
+    row.appendChild(speed);
+    if (m.id === fastest){
+      const badge = document.createElement('span');
+      badge.className = 'mirror-badge';
+      badge.textContent = '最快';
+      row.appendChild(badge);
+    }
+    radio.onchange = () => {
+      updMirrorSel = m.id;
+      setMirrorBar();
+      closeMirrorSheet();
+    };
+    list.appendChild(row);
+  });
+  if (!alive.length){
+    const note = document.createElement('div');
+    note.className = 'mirror-testing';
+    note.textContent = '线路均不可用或超时；仍可下载（GitHub 直连），失败时会给出提示。';
+    list.appendChild(note);
+  }
+  hint.textContent = alive.length
+    ? (alive[0].speed > 0 ? ('最快 ' + fmtBytes(alive[0].speed) + '/s') : ('可用线路 ' + alive.length + ' 条'))
+    : '全部线路测速失败';
+  setMirrorBar();
+}
+
+async function loadUpdateMirrors(upd, force){
+  if (!upd || !upd.latest) return;
+  updMirrorUpd = upd;
+  updMirrorLoading = true;
+  setMirrorBar();
+  if (mirrorSheetOpen()) renderMirrorSheet();
+  $('#updMirrorOpen').disabled = true;
+  $('#mirrorRetest').disabled = true;
+  let r = null;
+  try{
+    r = await api('/api/update/mirrors?version=' + encodeURIComponent(upd.latest)
+      + (force ? '&force=1' : ''));
+  }catch(e){
+    r = null;
+  }
+  updMirrorLoading = false;
+  if (r && r.ok){
+    updMirrorData = r;
+    updMirrorSel = r.selected || 'github';
+    const mirrors = Array.isArray(r.mirrors) ? r.mirrors : [];
+    const alive = mirrors.filter(m => m.ok).sort((a, b) => (b.speed || 0) - (a.speed || 0));
+    if (!mirrors.some(m => m.id === updMirrorSel && m.ok)){
+      updMirrorSel = (alive.length && alive[0].speed > 0) ? alive[0].id
+        : (alive.length ? alive[0].id : 'github');
+    }
+    setMirrorBar();
+    if (mirrorSheetOpen()) renderMirrorSheet();
+  } else {
+    // 非安装版或测速接口不可用：直接隐藏线路入口，下载仍走直连
+    updMirrorData = null;
+    updMirrorSel = 'github';
+    const installed = !!(lastSt && lastSt.install_mode === 'installed');
+    if (installed && r && r.error){
+      $('#updMirrorBar').style.display = 'flex';
+      $('#updMirrorValue').textContent = 'GitHub 直连';
+    } else {
+      $('#updMirrorBar').style.display = 'none';
+      closeMirrorSheet();
+    }
+  }
+  $('#updMirrorOpen').disabled = !(r && r.ok);
+  $('#mirrorRetest').disabled = false;
+}
+
+function openMirrorSheet(){
+  if (!updMirrorData && !updMirrorLoading) return;
+  renderMirrorSheet();
+  $('#mirrorSheetMask').classList.add('show');
+}
+$('#updMirrorOpen').onclick = () => openMirrorSheet();
+$('#mirrorRetest').onclick = () => {
+  if (updMirrorUpd) loadUpdateMirrors(updMirrorUpd, true);
+};
+$('#mirrorSheetMask').onclick = (e) => {
+  if (e.target === e.currentTarget) closeMirrorSheet();
+};
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && mirrorSheetOpen()) closeMirrorSheet();
+});
+
 async function openUpdateDialog(upd){
   if (!upd || !upd.latest) return;
   const mask = $('#updateMask');
@@ -934,13 +1147,23 @@ async function openUpdateDialog(upd){
   const status = $('#updateModalStatus');
   status.className = 'update-status';
   status.textContent = '';
-  $('#updMProgress').style.display = 'none';
+  $('#updMProgress').classList.remove('show');
   setModalProgress({percent:0, phase:''});
   $('#updateNow').disabled = false;
   $('#updateLater').disabled = false;
   $('#updateNow').textContent = '立即更新';
   mask.dataset.busy = '';
+  // 摘要行常驻（固定高度），明细放底部抽屉；线路入口只对安装版显示
+  updMirrorData = null;
+  updMirrorSel = 'github';
+  updMirrorUpd = upd;
+  updMirrorLoading = false;
+  closeMirrorSheet();
+  const installed = !!(lastSt && lastSt.install_mode === 'installed');
+  $('#updMirrorBar').style.display = installed ? 'flex' : 'none';
+  $('#updMirrorValue').textContent = 'GitHub 直连';
   mask.classList.add('show');
+  if (installed) loadUpdateMirrors(upd);
   $('#updateLater').onclick = () => {
     if (mask.dataset.busy === '1') return;
     mask.classList.remove('show');
@@ -977,11 +1200,14 @@ function maybePromptUpdate(st){
 }
 async function startModalUpdate(upd){
   const mask = $('#updateMask');
+  const mirror = updMirrorSel || 'github';
+  closeMirrorSheet();
   mask.dataset.busy = '1';
   $('#updateNow').disabled = true;
   $('#updateLater').disabled = true;
+  $('#updMirrorOpen').disabled = true;
   $('#updateNow').innerHTML = '<span class="spin"></span>下载中…';
-  $('#updMProgress').style.display = 'block';
+  $('#updMProgress').classList.add('show');
   setModalProgress({percent:0, phase:'准备下载'});
   const status = $('#updateModalStatus');
   status.className = 'update-status';
@@ -995,11 +1221,12 @@ async function startModalUpdate(upd){
     setStatus(text, false);
     $('#updateNow').disabled = false;
     $('#updateLater').disabled = false;
+    $('#updMirrorOpen').disabled = false;
     $('#updateNow').textContent = '重试';
     $('#updateNow').onclick = () => startModalUpdate(upd);
   };
   try{
-    const r = await post('/api/update/install');
+    const r = await post('/api/update/install?mirror=' + encodeURIComponent(mirror));
     if (!r.id) throw new Error('启动失败');
     const id = r.id;
     for (let i = 0; i < 1800; i++){
@@ -1502,7 +1729,7 @@ function fmtBytes(n){
 }
 function showUpdateProgress(on){
   const el = $('#updateProgress');
-  if (el) el.style.display = on ? 'block' : 'none';
+  if (el) el.classList.toggle('show', !!on);
 }
 function setUpdateProgress(p){
   const pct = Math.max(0, Math.min(100, Number(p && p.percent) || 0));
