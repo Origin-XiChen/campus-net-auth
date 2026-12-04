@@ -117,16 +117,25 @@ powershell -ExecutionPolicy Bypass -File csharp/build_green.ps1 [-Version 0.7.0]
 ## 安装器（Velopack + 自绘引导器）
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File csharp/build_installer.ps1 [-Version 1.0.0-preview.3]
+powershell -ExecutionPolicy Bypass -File csharp/build_installer.ps1 [-Version 1.0.0-preview.3] [-NoDelta]
 # 产物（dist\releases）：
 #   CampusNetAuth-Installer.exe   自绘安装引导器（内嵌 Setup，推荐给用户）
 #   CampusNetAuth-win-Setup.exe   Velopack 一键安装（IT/命令行）
-#   *.nupkg / releases.win.json   应用内更新资产
-#   assets.win.json / RELEASES    Velopack 清单
+#   CampusNetAuth-<版本>-full.nupkg    完整包
+#   CampusNetAuth-<版本>-delta.nupkg   增量包（默认生成）
+#   releases.win.json / assets.win.json / RELEASES   Velopack 清单
 ```
 
-- **Release 只上传以上安装版资产**（含 nupkg 与更新清单），不上传绿色 exe / Portable zip；
-  绿色/便携用户检查更新时只提示改用安装包。
+- **增量更新（默认开启）**：脚本先执行 `vpk download github` 把上一版完整包拉到
+  `dist\releases`，`vpk pack` 会以它为基线生成 delta；客户端 `UpdateManager` 会自动
+  选增量、失败时回退完整包。同版本重建或离线构建加 `-NoDelta`（只出完整包）。
+  公开仓库匿名即可拉取；频繁构建可设 `GH_TOKEN` / `GITHUB_TOKEN` 避免 API 限流。
+  打包完成后脚本会把 `releases.win.json` / `RELEASES` 裁剪为本版本条目——GitHub 每个
+  Release 只带本版本的 1 个 full + 1 个 delta，旧包只留在本地做基线、不随 Release 上传。
+- **Release 只上传以上安装版资产**（含 full + delta 与更新清单），不上传绿色 exe / Portable zip；
+  每个 Release 只允许 1 个 full + 1 个 delta（Velopack GitHub 回溯约束）。
+- 增量包只包含相对上一版变化的文件（Zstd 差分），用户跨多个版本时会依次下载
+  中间 delta；本地旧包缺失或应用失败时自动回退下载完整包。
 
 - 引导器是独立的 WinForms 自绘窗口（不依赖 WebView2，安装前也能运行）：安装位置可改、
   右侧「选项」（安装后启动）、安装中禁止关闭；安装完成后的首次启动会自动迁移旧版配置、

@@ -158,16 +158,23 @@ git grep -nE "\b[0-9]{10}\b" -- .      # 人工确认全是占位值/时间戳/�
 1. 写发布说明 `docs/releases/V<版本>.md`；改版本唯一来源：
    `csharp/src/CampusNetAuth.App/CampusNetAuth.App.csproj` 与
    `csharp/src/CampusNetAuth.Setup/CampusNetAuth.Setup.csproj` 的 `<Version>`（两处保持一致）。
-2. 构建安装版：
+2. 构建安装版（默认自动生成增量包）：
    ```powershell
    powershell -ExecutionPolicy Bypass -File csharp/build_installer.ps1 -Version <版本>
    ```
+   脚本先用 `vpk download github` 把上一版完整包拉到输出目录，`vpk pack` 据此生成
+   `CampusNetAuth-<版本>-delta.nupkg`；同版本重建或离线构建加 `-NoDelta`（只出完整包）。
+   同版本资产修订用 `-NoDelta` 重建时没有 delta，上传命令要去掉 delta 文件并加 `--clobber` 替换旧资产。
+   公开仓库匿名即可拉取，频繁构建可设 `GH_TOKEN` / `GITHUB_TOKEN` 避免 API 限流。
    产物在 `csharp/dist/releases/`：`CampusNetAuth-Installer.exe`（自绘引导器）、
-   `CampusNetAuth-win-Setup.exe`、`CampusNetAuth-<版本>-full.nupkg`、`releases.win.json`、
-   `assets.win.json`、`RELEASES`。**不要**把绿色 exe / Portable zip 放进 Release。
+   `CampusNetAuth-win-Setup.exe`、`CampusNetAuth-<版本>-full.nupkg`、
+   `CampusNetAuth-<版本>-delta.nupkg`、`releases.win.json`、`assets.win.json`、`RELEASES`。
+   脚本会把 `releases.win.json` / `RELEASES` 裁剪为本版本条目（与 `vpk upload github` 一致）。
+   **不要**把绿色 exe / Portable zip 放进 Release。每个 Release 只允许 **1 个 full + 1 个 delta**，
+   否则 Velopack 的 GitHub delta 回溯会混乱。
 3. 校验：PE 版本与 `--version` 为新版本；C# 自检、Python 单测、UI 静态校验通过；
-   核对 `releases.win.json` 与 nupkg 的 size/SHA1/SHA256；用已安装旧版执行一次
-   「检查更新」确认能看到新版本（不替用户点安装）。
+   核对 `releases.win.json` 里 Full/Delta 资产的 size/SHA1/SHA256 与文件一致；用已安装旧版
+   执行一次「检查更新」确认能看到新版本（不替用户点安装；有 delta 时下载量应明显小于完整包）。
 4. 提交（中文 Conventional Commits，标题带版本号，正文写清"为什么 + 做了什么 + 怎么验证"）
    → `git push origin main`。
 5. 打标签：`git tag -a V<版本> -m "..."` → `git push origin V<版本>`。
@@ -177,7 +184,8 @@ git grep -nE "\b[0-9]{10}\b" -- .      # 人工确认全是占位值/时间戳/�
      --title "CampusNetAuth V<版本>" --notes-file docs/releases/V<版本>.md --draft --verify-tag
    gh release upload V<版本> --repo Origin-XiChen/campus-net-auth \
      CampusNetAuth-Installer.exe CampusNetAuth-win-Setup.exe \
-     CampusNetAuth-<版本>-full.nupkg releases.win.json assets.win.json RELEASES
+     CampusNetAuth-<版本>-full.nupkg CampusNetAuth-<版本>-delta.nupkg \
+     releases.win.json assets.win.json RELEASES
    gh release edit V<版本> --repo Origin-XiChen/campus-net-auth --draft=false
    ```
    说明文档写：背景 / 修复或新增 / 分发与升级方式 / 验证 / 变更对比链接。

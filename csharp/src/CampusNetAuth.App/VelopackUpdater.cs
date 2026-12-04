@@ -202,6 +202,22 @@ internal static class VelopackUpdater
         }
     }
 
+    /// <summary>
+    /// 预计下载量与进度文案：有可用 delta 时只下载差分包。Velopack 在 delta 无法应用时
+    /// 会自动回退完整包，此时回调百分比仍准确，但字节数按增量估算会偏小（不影响升级）。
+    /// </summary>
+    private static (long Total, string Phase, bool Delta) ExpectedDownload(UpdateInfo update)
+    {
+        var deltas = update.DeltasToTarget;
+        if (deltas is { Length: > 0 })
+        {
+            long sum = 0;
+            foreach (var d in deltas) sum += d.Size;
+            if (sum > 0) return (sum, "下载中（增量）", true);
+        }
+        return (update.TargetFullRelease.Size, "下载中", false);
+    }
+
     /// <summary>下载并应用更新（会重启应用；调用方应在后台任务里跑）。</summary>
     public static string DownloadAndApply()
     {
@@ -216,12 +232,12 @@ internal static class VelopackUpdater
                 var mgr = Manager();
                 var update = mgr.CheckForUpdatesAsync().GetAwaiter().GetResult();
                 if (update == null) return "已是最新版本";
-                var total = update.TargetFullRelease.Size;
+                var (total, phase, delta) = ExpectedDownload(update);
                 var clock = Stopwatch.StartNew();
                 long lastBytes = 0;
                 var lastMs = 0.0;
                 var speed = 0.0;
-                SetProgress(0, total, 0, 0, "下载中");
+                SetProgress(0, total, 0, 0, phase);
                 mgr.DownloadUpdates(update, pct =>
                 {
                     var ms = clock.Elapsed.TotalMilliseconds;
@@ -232,9 +248,12 @@ internal static class VelopackUpdater
                         speed = speed <= 0 ? inst : speed * 0.7 + inst * 0.3;
                         lastBytes = bytes;
                         lastMs = ms;
-                        SetProgress(pct, total, bytes, speed, "下载中");
+                        SetProgress(pct, total, bytes, speed, phase);
                     }
                 });
+                if (delta)
+                    Log.Info("本次更新使用增量包，预计下载 {0:N1} MB（完整包 {1:N1} MB）",
+                        total / 1048576.0, update.TargetFullRelease.Size / 1048576.0);
                 SetProgress(100, total, total, speed, "校验安装");
                 Log.Info("更新包已下载，准备重启应用：v{0}", update.TargetFullRelease.Version);
                 SetProgress(100, total, total, speed, "正在重启");
