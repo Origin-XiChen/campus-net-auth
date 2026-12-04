@@ -45,7 +45,7 @@
 > - **已安装 1.0.0 / 1.0.1 / 1.0.2**：打开主界面 →「检查更新」→「下载并升级」。
 > - **绿色/便携版**：V1.0.3 起不再提供绿色包；请用 Installer 转为安装版——首次启动会自动导入配置、凭据与开机自启，并把旧目录移入回收站（可恢复）。
 >
-> 安装版数据在 `%APPDATA%\CampusNetAuth`，卸载默认保留；下方 0.6.x 的 Python 文档保留作历史参考。
+> 安装版数据在 `%APPDATA%\CampusNetAuth`，卸载默认保留；0.6.x 的 Python 文档保留在文末附录作历史参考。
 > 1.0.0 起为 C# 实现（`csharp/`），发布与构建说明见 [csharp/README.md](csharp/README.md)。
 
 > **声明**：本仓库代码全部由 AI 编写，阅读源码时请谨慎（你可能会感到红温）。
@@ -59,9 +59,94 @@
 
 ---
 
+## 安装版快速指南（V1.0.x）
+
+> 本节适用于从 GitHub Release 安装的 V1.0.x。绿色单文件与 Python 0.6.x 的完整旧文档见文末**附录**。
+
+### 下载与安装
+
+1. 打开 [Releases](https://github.com/Origin-XiChen/campus-net-auth/releases/latest)，下载 `CampusNetAuth-Installer.exe`；
+2. 双击运行：可自选安装位置，安装完成后可直接启动；安装与运行均**不需要管理员权限**（单用户安装）；
+3. 自动化部署可加无界面参数：`--silent --dir <路径> --no-launch`。
+
+默认安装位置为 `%LOCALAPPDATA%\CampusNetAuth`（Velopack 布局，升级时整体替换 `current` 目录）。
+主界面依赖系统 WebView2（Windows 11 与多数 Windows 10 已内置）；自绘安装引导器本身不依赖 WebView2。
+
+### 首次使用
+
+1. 打开 `CampusNetAuth`（桌面 / 开始菜单快捷方式）；
+2. 在「连接与账号」填账号密码 →「保存并连接」；
+3. 到「自动化」打开「开机自启」。
+
+程序只在门户 `172.16.54.18` 可达（iHBUT 校园网内）时动作，校外静默待命。
+想验证完整链路，可在工具箱跑一次「一键体检」（会真实断网约 1 分钟，结果写入日志）。
+
+### 数据目录
+
+安装版的数据在 `%APPDATA%\CampusNetAuth`：`config.json` / `cred.bin` / `state.json` /
+`campusnet.log`（`daemon.pid` 运行时生成）。密码仍由 Windows DPAPI 加密后存 `cred.bin`，
+只有当前 Windows 用户能解密。
+
+首次启动安装版时，若检测到旧绿色版目录，会自动导入配置、凭据与开机自启，并把旧目录移入
+回收站（可恢复）；想保留旧目录做备份，请先在安装前把它移走或改名。
+
+### 更新
+
+- 界面「自动化 → 程序维护 → 版本更新」→「检查更新」；发现新版本后点「下载并升级」，
+  程序会下载 Release 中的 Velopack 更新资产并完成替换，按提示重启即可；
+- 命令行 `CampusNetAuth.exe update` 只检查、不安装（`--force` 跳过缓存，`--open` 打开发布页）；
+- `upgrade` 是绿色版「把新 exe 放进程序目录后就地升级」的入口，安装版不使用（会提示改用安装器 / 界面更新）。
+
+### 卸载
+
+界面「自动化 → 程序维护 → 彻底卸载」，或 Windows「设置 → 应用 → 已安装的应用 → CampusNetAuth → 卸载」。
+卸载会停止守护、移除开机自启并删除程序文件，但**保留 `%APPDATA%\CampusNetAuth` 数据目录**
+（重装免配置）；需要一并清理时手动删除该目录。
+
+### 命令行
+
+安装版 `CampusNetAuth.exe` 同时是 CLI（从 cmd 运行时可见输出）：
+
+| 命令 | 作用 |
+|---|---|
+| （无参） | 打开图形管理界面 |
+| `setup` | 交互式配置（门户地址、账号、服务、密码） |
+| `login` / `logout` | 立即登录（`--force` 已在线也重登）/ 下线 |
+| `status` | 查看在线状态、服务、自启与守护进程 |
+| `once` | 检测一次，未认证就登录一次（尊重手动下线静默期） |
+| `start` / `stop` / `daemon` | 启动 / 停止守护；`daemon` 为前台调试 |
+| `install` / `uninstall` | 开启 / 关闭开机自启（当前用户 Run 键） |
+| `proxy [--off\|--restore]` | 查看 / 关闭（先备份）/ 恢复系统代理 |
+| `update [--force] [--open]` | 检查 GitHub 最新 Release（只检查） |
+| `log [-n N]` / `test` / `--version` | 查看日志 / 离线自检 / 版本号 |
+
+> 附录里的 `uninstaller` 命令与 `CampusNetAuthUninstall.exe` 属于 0.6.x 绿色版；
+> 安装版的卸载由 Velopack（`Update.exe --uninstall`）接管。
+
+### 仓库结构（1.0.x 主线）
+
+```
+campus-net-auth/
+├─ csharp/                  C# 主线：App（界面/守护/CLI 同一 exe）、Core、Setup（自绘安装引导器）、ui、tests
+├─ docs/releases/           各版本发布说明（含 V1.0.3 及历史）
+├─ campusnet.py 等          Python 0.6.x 历史实现与测试（保留参考/回退，不再是发布主线）
+├─ tests/                   Python 历史线离线单测
+└─ build_*.bat / _pyinst_wrap.py   Python 历史线打包脚本
+```
+
+构建、自检与安装器打包说明见 [csharp/README.md](csharp/README.md)。
+
+---
+
 ## 面向校园
 
 **湖北工业大学 iHBUT**（Hubei University of Technology）校园网。
+
+# 附录：0.6.x 绿色版（Python 实现）文档
+
+> 以下保留 0.6.x 绿色版时代的完整文档。认证协议、配置项、系统代理守卫、登录页兜底、
+> 故障排查等设计在 1.0.x 中仍然适用；但安装、升级、卸载、目录结构与打包流程仅适用于
+> 绿色版——安装版用户请以上方[安装版快速指南](#安装版快速指南v10x)为准。
 
 ## 功能特性
 
