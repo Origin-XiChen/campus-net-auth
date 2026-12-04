@@ -350,7 +350,8 @@ input{font-family:inherit;font-size:inherit}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
 .modal-actions .btn{min-width:88px}
 /* 更新公告弹窗 */
-.update-modal{width:600px;max-width:calc(100vw - 48px)}
+.update-modal{width:600px;max-width:calc(100vw - 48px);
+  max-height:calc(100vh - 56px);overflow:auto}
 .update-vers{display:block;margin-top:8px;font-size:12px;color:var(--muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 公告区固定高度：加载/换版本时弹窗尺寸不跳 */
@@ -385,7 +386,7 @@ input{font-family:inherit;font-size:inherit}
 .update-status.show{display:block}
 .update-status.err{background:var(--danger-50);color:var(--danger)}
 .update-status.ok{background:var(--success-50);color:var(--success)}
-/* 下载线路：常驻一行摘要，明细放进底部抽屉，弹窗高度保持不变 */
+/* 下载线路：常驻一行摘要，明细在弹窗内底部上滑，弹窗高度保持不变 */
 .update-mirror-bar{display:flex;align-items:center;gap:8px;margin-top:12px;
   padding:0 12px;height:42px;box-sizing:border-box;
   border:1px solid var(--border);border-radius:10px;background:#fafafc}
@@ -394,28 +395,21 @@ input{font-family:inherit;font-size:inherit}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .um-change{flex:none;padding:4px 10px;font-size:11px}
 
-/* 底部抽屉：固定高度 + 内部滚动，内容变化不带动弹窗布局 */
-.sheet-mask{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-end;
-  background:rgba(0,0,0,.32);opacity:0;pointer-events:none;
-  transition:opacity .22s ease}
-.sheet-mask.show{opacity:1;pointer-events:auto}
-.sheet{width:100%;height:min(400px,72vh);box-sizing:border-box;
-  display:flex;flex-direction:column;padding:10px 18px 16px;
-  background:var(--card);border-radius:18px 18px 0 0;
-  box-shadow:0 -8px 40px rgba(0,0,0,.18);
-  transform:translateY(26px);opacity:0;
-  transition:transform .26s cubic-bezier(.22,1,.36,1),opacity .2s ease}
-.sheet-mask.show .sheet{transform:translateY(0);opacity:1}
-.sheet-grab{flex:none;width:38px;height:4px;border-radius:2px;
-  background:#d7d7dc;margin:0 auto 10px}
-.sheet-head{flex:none;display:flex;align-items:center;gap:8px}
-.sheet-title{flex:1;font-size:14px;font-weight:700;color:var(--text)}
-.sheet-retest{flex:none;padding:4px 10px;font-size:11px}
-.sheet-hint{flex:none;margin-top:2px;font-size:11px;color:var(--muted)}
-.mirror-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;
-  gap:6px;margin-top:10px}
+/* 线路挂件：从「下载线路」行下方展开的小面板（不遮挡内容，弹窗随之伸展） */
+.mirror-sheet{max-height:0;overflow:hidden;opacity:0;
+  transition:max-height .3s cubic-bezier(.22,1,.36,1),
+             margin-top .3s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.mirror-sheet.show{max-height:340px;margin-top:8px;opacity:1}
+.mirror-sheet-inner{border:1px solid var(--border);border-radius:10px;
+  background:#fafafc;padding:8px 12px 9px}
+.mirror-head{display:flex;align-items:center;gap:8px}
+.sheet-hint{flex:1;min-width:0;font-size:11px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet-retest{flex:none;padding:3px 9px;font-size:11px}
+.mirror-list{max-height:208px;overflow:auto;display:flex;flex-direction:column;
+  gap:4px;margin-top:6px}
 .mirror-row{flex:none;display:flex;align-items:center;gap:8px;
-  padding:9px 12px;border:1px solid var(--border);border-radius:10px;
+  padding:6px 11px;border:1px solid var(--border);border-radius:9px;
   background:var(--card);cursor:pointer;
   transition:border-color .15s,box-shadow .15s}
 .mirror-row:hover{border-color:rgba(0,122,255,.35)}
@@ -429,7 +423,7 @@ input{font-family:inherit;font-size:inherit}
   background:var(--primary-50);border-radius:6px;padding:1px 5px}
 .mirror-testing{flex:none;display:flex;align-items:center;gap:8px;
   padding:8px 2px;font-size:12px;color:var(--muted)}
-.sheet-note{flex:none;margin-top:8px;font-size:11px;color:var(--muted2);
+.sheet-note{margin-top:6px;font-size:11px;color:var(--muted2);
   line-height:1.5}
 
 /* ---------- 气泡通知 ---------- */
@@ -800,6 +794,17 @@ input{font-family:inherit;font-size:inherit}
       <span class="um-value" id="updMirrorValue">正在测速…</span>
       <button class="btn btn-ghost um-change" id="updMirrorOpen" type="button">选择</button>
     </div>
+    <!-- 线路挂件：从下载线路行下方展开，选完自动收起 -->
+    <div class="mirror-sheet" id="mirrorSheetPanel">
+      <div class="mirror-sheet-inner">
+        <div class="mirror-head">
+          <span class="sheet-hint" id="mirrorSheetHint">正在测速…</span>
+          <button class="btn btn-ghost sheet-retest" id="mirrorRetest" type="button">重新测速</button>
+        </div>
+        <div class="mirror-list" id="mirrorSheetList"></div>
+        <div class="sheet-note">测速每条约 256 KB；完整性仍以 GitHub 清单 SHA256 校验，镜像失败自动回退直连。</div>
+      </div>
+    </div>
     <div class="update-progress" id="updMProgress">
       <div class="update-bar"><i id="updMBar"></i></div>
       <div class="update-meta">
@@ -813,20 +818,6 @@ input{font-family:inherit;font-size:inherit}
       <button class="btn btn-ghost" id="updateLater">稍后</button>
       <button class="btn btn-primary" id="updateNow">立即更新</button>
     </div>
-  </div>
-</div>
-
-<!-- 下载线路抽屉：从底部上提，固定高度，测速结果只更新列表内容 -->
-<div class="sheet-mask" id="mirrorSheetMask">
-  <div class="sheet" role="dialog" aria-modal="true">
-    <div class="sheet-grab"></div>
-    <div class="sheet-head">
-      <span class="sheet-title">选择下载线路</span>
-      <button class="btn btn-ghost sheet-retest" id="mirrorRetest" type="button">重新测速</button>
-    </div>
-    <div class="sheet-hint" id="mirrorSheetHint">正在测速…</div>
-    <div class="mirror-list" id="mirrorSheetList"></div>
-    <div class="sheet-note">测速每条线路约消耗 256 KB；更新包完整性仍以 GitHub 清单的 SHA256 校验，镜像失败会自动回退直连。</div>
   </div>
 </div>
 
@@ -994,14 +985,17 @@ function setModalProgress(p){
     ? (fmtBytes(p.downloaded) + ' / ' + fmtBytes(p.total)) : '';
 }
 
-/* ---------- 下载线路（测速 + 底部抽屉选择，弹窗高度保持稳定） ---------- */
+/* ---------- 下载线路（测速 + 弹窗内底部上滑选择，弹窗高度保持稳定） ---------- */
 let updMirrorUpd = null;
 let updMirrorData = null;
 let updMirrorSel = 'github';
 let updMirrorLoading = false;
 
-const mirrorSheetOpen = () => $('#mirrorSheetMask').classList.contains('show');
-function closeMirrorSheet(){ $('#mirrorSheetMask').classList.remove('show'); }
+const mirrorSheetOpen = () => $('#mirrorSheetPanel').classList.contains('show');
+function closeMirrorSheet(){
+  $('#mirrorSheetPanel').classList.remove('show');
+  $('#updMirrorOpen').textContent = '选择';
+}
 
 function mirrorLabel(m){
   if (!m) return updMirrorSel === 'github' ? 'GitHub 直连' : updMirrorSel;
@@ -1057,8 +1051,10 @@ function renderMirrorSheet(){
       badge.textContent = '最快';
       row.appendChild(badge);
     }
-    radio.onchange = () => {
+    // 点整行即选中并收起（含点已选线路，不依赖 change 事件）
+    row.onclick = () => {
       updMirrorSel = m.id;
+      radio.checked = true;
       setMirrorBar();
       closeMirrorSheet();
     };
@@ -1124,15 +1120,23 @@ async function loadUpdateMirrors(upd, force){
 function openMirrorSheet(){
   if (!updMirrorData && !updMirrorLoading) return;
   renderMirrorSheet();
-  $('#mirrorSheetMask').classList.add('show');
+  $('#mirrorSheetPanel').classList.add('show');
+  $('#updMirrorOpen').textContent = '收起';
 }
-$('#updMirrorOpen').onclick = () => openMirrorSheet();
+$('#updMirrorOpen').onclick = () => {
+  if (mirrorSheetOpen()) closeMirrorSheet(); else openMirrorSheet();
+};
 $('#mirrorRetest').onclick = () => {
   if (updMirrorUpd) loadUpdateMirrors(updMirrorUpd, true);
 };
-$('#mirrorSheetMask').onclick = (e) => {
-  if (e.target === e.currentTarget) closeMirrorSheet();
-};
+// 点击面板外收起（面板在弹窗内联展开，不设遮罩）
+document.addEventListener('mousedown', (e) => {
+  if (!mirrorSheetOpen()) return;
+  const panel = $('#mirrorSheetPanel');
+  const btn = $('#updMirrorOpen');
+  if (panel.contains(e.target) || btn.contains(e.target)) return;
+  closeMirrorSheet();
+});
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && mirrorSheetOpen()) closeMirrorSheet();
 });
@@ -1155,7 +1159,7 @@ async function openUpdateDialog(upd){
   $('#updateLater').disabled = false;
   $('#updateNow').textContent = '立即更新';
   mask.dataset.busy = '';
-  // 摘要行常驻（固定高度），明细放底部抽屉；线路入口只对安装版显示
+  // 摘要行常驻（固定高度），明细在弹窗内底部抽屉；线路入口只对安装版显示
   updMirrorData = null;
   updMirrorSel = 'github';
   updMirrorUpd = upd;
