@@ -44,6 +44,7 @@ internal sealed class SetupForm : ShadowForm
             Path.Combine(_existingDir, "Update.exe"));
 
         Text = "安装 校园网无感认证";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Bg;

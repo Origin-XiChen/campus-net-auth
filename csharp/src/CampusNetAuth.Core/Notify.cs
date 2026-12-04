@@ -45,11 +45,18 @@ public static class Notify
     private static bool _classDone;
     private static WndProcDelegate? _wndProc; // 必须持有引用，否则注册回调被 GC 回收
 
-    /// <summary>界面进程注入：返回 true 表示已派发；false 则回退到临时图标。</summary>
-    public static Func<string, string, int, bool>? UiBalloon;
-
     /// <summary>App 层注册的自绘横幅处理器（守护进程与界面进程都能用）。</summary>
     public static Action<NotifyRequest>? CustomHandler;
+
+    /// <summary>直接弹一条系统气泡（走临时图标通道，按 NIIF_NOSOUND 静音）。</summary>
+    public static void Balloon(string title, string message, int timeout)
+    {
+        new Thread(() => BalloonWorker(title, message, timeout))
+        {
+            IsBackground = true,
+            Name = "cna-notify",
+        }.Start();
+    }
 
     public static bool Custom(NotifyRequest request)
     {
@@ -92,45 +99,29 @@ public static class Notify
             }
             Log.Info("通知：{0} - {1}", title, message);
 
-            // 注册了自绘横幅（App 进程）就统一走横幅，避免托盘气泡与横幅两套样式
-            var custom = CustomHandler;
-            if (custom != null)
+            var hook = CustomHandler;
+            if (hook == null)
             {
-                try
-                {
-                    custom(new NotifyRequest
-                    {
-                        Kind = NotifyKind.Info,
-                        Title = title,
-                        Message = message,
-                        AutoCloseSeconds = Math.Clamp(timeout, 3, 8),
-                    });
-                    return true;
-                }
-                catch
-                {
-                    // 自定义通道失败 → 回退托盘/系统气泡
-                }
+                Balloon(title, message, timeout);
+                return true;
             }
-
-            var hook = UiBalloon;
-            if (hook != null)
+            try
             {
-                try
+                hook(new NotifyRequest
                 {
-                    if (hook(title, message, timeout)) return true;
-                }
-                catch
-                {
-                    // 界面侧失败（正在退出等）→ 走临时图标
-                }
+                    Kind = NotifyKind.Info,
+                    Title = title,
+                    Message = message,
+                    AutoCloseSeconds = Math.Clamp(timeout, 3, 8),
+                });
+                return true;
             }
-            new Thread(() => BalloonWorker(title, message, timeout))
+            catch
             {
-                IsBackground = true,
-                Name = "cna-notify",
-            }.Start();
-            return true;
+                // 自定义通道失败 → 回退静音系统气泡
+                Balloon(title, message, timeout);
+                return true;
+            }
         }
         catch (Exception e)
         {
@@ -220,7 +211,8 @@ public static class Notify
             added = true;
 
             nid.uFlags = NifInfo;
-            nid.dwInfoFlags = NiifInfo;
+            // NIIF_NOSOUND：气泡默认会播系统提示音（"咚"），本程序一律静音
+            nid.dwInfoFlags = NiifInfo | NiifNoSound;
             nid.uTimeout = (uint)(Math.Max(5, timeout) * 1000);
             nid.szInfoTitle = Truncate(title, 63);
             nid.szInfo = Truncate(message, 255);
@@ -262,7 +254,7 @@ public static class Notify
     private const string ClassName = "CampusNetAuthNotify";
     private const uint NimAdd = 0x0, NimModify = 0x1, NimDelete = 0x2;
     private const uint NifMessage = 0x1, NifIcon = 0x2, NifTip = 0x4, NifInfo = 0x10;
-    private const uint NiifInfo = 0x1;
+    private const uint NiifInfo = 0x1, NiifNoSound = 0x10;
     private const int IdiInformation = 32516;
     private const uint WmUser = 0x0400, WmDestroy = 0x0002;
     private const uint PmRemove = 0x0001;

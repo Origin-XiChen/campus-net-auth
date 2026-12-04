@@ -24,7 +24,8 @@ internal static class NotificationUi
         var dispatcher = _dispatcher;
         if (dispatcher == null)
         {
-            Notify.System(request.Title, request.Message, Math.Max(3, request.AutoCloseSeconds));
+            // 横幅线程起不来：直接走静音系统气泡；不能再回调 Notify.System（会绕回 CustomHandler 形成递归）
+            Notify.Balloon(request.Title, request.Message, Math.Max(3, request.AutoCloseSeconds));
             return;
         }
         try
@@ -107,17 +108,27 @@ internal static class NotificationUi
         }
     }
 
-    public static void OpenMainSettings()
+    public static bool ActivateMainWindow()
     {
         try
         {
             var hwnd = FindWindowW(null, "校园网无感认证");
-            if (hwnd != IntPtr.Zero)
-            {
-                ShowWindow(hwnd, 9); // SW_RESTORE
-                SetForegroundWindow(hwnd);
-                return;
-            }
+            if (hwnd == IntPtr.Zero) return false;
+            ShowWindow(hwnd, 9); // SW_RESTORE
+            SetForegroundWindow(hwnd);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static void OpenMainSettings()
+    {
+        if (ActivateMainWindow()) return;
+        try
+        {
             Process.Start(new ProcessStartInfo(AppInfo.ExePath) { UseShellExecute = true });
         }
         catch (Exception e)

@@ -648,13 +648,14 @@ public sealed class ApiServer : IDisposable
                 return new JsonObject { ["ok"] = false, ["error"] = "找不到安装器组件 Update.exe" };
             }
             // Update.exe --uninstall 会先强制结束本进程再删文件，所以响应必须先写完；
-            // 用后台线程等 HTTP 回包落地后再拉起，避免界面连"已启动"都收不到
+            // 用后台线程等 HTTP 回包落地后再拉起，避免界面连"已启动"都收不到。
+            // --silent：不弹原生卸载窗口/对话框
             new Thread(() =>
             {
                 Thread.Sleep(400);
                 try
                 {
-                    Process.Start(new ProcessStartInfo(updater, "--uninstall")
+                    Process.Start(new ProcessStartInfo(updater, "--silent --uninstall")
                     {
                         WorkingDirectory = root,
                         UseShellExecute = false,

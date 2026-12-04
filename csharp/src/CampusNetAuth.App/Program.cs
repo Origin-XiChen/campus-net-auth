@@ -40,7 +40,9 @@ internal static class Program
         using var mutex = new Mutex(true, "CampusNetAuth.UI", out var createdNew);
         if (!createdNew)
         {
-            ThemedDialog.Info(null, AppInfo.AppName, "界面已在运行。");
+            // 已有界面在跑：把它带到前台；窗口还没建出来（正在启动）再提示
+            if (!NotificationUi.ActivateMainWindow())
+                ThemedDialog.Info(null, AppInfo.AppName, "界面已在运行。");
             return 0;
         }
 
