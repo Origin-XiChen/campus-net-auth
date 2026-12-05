@@ -350,8 +350,8 @@ input{font-family:inherit;font-size:inherit}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
 .modal-actions .btn{min-width:88px}
 /* 更新公告弹窗 */
-.update-modal{width:600px;max-width:calc(100vw - 48px);
-  max-height:calc(100vh - 56px);overflow:auto}
+.update-modal{width:600px;max-width:calc(100vw - 48px);position:relative;
+  max-height:calc(100vh - 56px)}
 .update-vers{display:block;margin-top:8px;font-size:12px;color:var(--muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 公告区固定高度：加载/换版本时弹窗尺寸不跳 */
@@ -395,21 +395,28 @@ input{font-family:inherit;font-size:inherit}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .um-change{flex:none;padding:4px 10px;font-size:11px}
 
-/* 线路挂件：从「下载线路」行下方展开的小面板（不遮挡内容，弹窗随之伸展） */
-.mirror-sheet{max-height:0;overflow:hidden;opacity:0;
-  transition:max-height .3s cubic-bezier(.22,1,.36,1),
-             margin-top .3s cubic-bezier(.22,1,.36,1),opacity .2s ease}
-.mirror-sheet.show{max-height:340px;margin-top:8px;opacity:1}
-.mirror-sheet-inner{border:1px solid var(--border);border-radius:10px;
-  background:#fafafc;padding:8px 12px 9px}
+/* 线路下拉：从「下载线路」行下方悬浮抽出，绝对定位不占布局，展开不顶动弹窗 */
+.mirror-sheet{position:absolute;left:26px;right:26px;z-index:6;
+  display:flex;flex-direction:column;box-sizing:border-box;
+  border:1px solid var(--border);border-radius:12px;background:var(--card);
+  padding:8px 12px 7px;
+  box-shadow:0 22px 50px rgba(17,24,39,.24),0 6px 16px rgba(17,24,39,.10);
+  opacity:0;pointer-events:none;transform:translateY(-12px) scale(.97);
+  transform-origin:top center;
+  transition:opacity .16s ease,transform .22s cubic-bezier(.22,1,.36,1)}
+.mirror-sheet.show{opacity:1;pointer-events:auto;transform:none}
+.mirror-sheet::before{content:'';position:absolute;top:-6px;right:92px;
+  width:10px;height:10px;background:inherit;transform:rotate(45deg);
+  border-left:1px solid var(--border);border-top:1px solid var(--border)}
+.mirror-sheet-inner{display:flex;flex-direction:column;min-height:0}
 .mirror-head{display:flex;align-items:center;gap:8px}
 .sheet-hint{flex:1;min-width:0;font-size:11px;color:var(--muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet-retest{flex:none;padding:3px 9px;font-size:11px}
-.mirror-list{max-height:208px;overflow:auto;display:flex;flex-direction:column;
-  gap:4px;margin-top:6px}
+.mirror-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;
+  gap:2px;margin-top:4px}
 .mirror-row{flex:none;display:flex;align-items:center;gap:8px;
-  padding:6px 11px;border:1px solid var(--border);border-radius:9px;
+  padding:4px 11px;border:1px solid var(--border);border-radius:9px;
   background:var(--card);cursor:pointer;
   transition:border-color .15s,box-shadow .15s}
 .mirror-row:hover{border-color:rgba(0,122,255,.35)}
@@ -423,7 +430,7 @@ input{font-family:inherit;font-size:inherit}
   background:var(--primary-50);border-radius:6px;padding:1px 5px}
 .mirror-testing{flex:none;display:flex;align-items:center;gap:8px;
   padding:8px 2px;font-size:12px;color:var(--muted)}
-.sheet-note{margin-top:6px;font-size:11px;color:var(--muted2);
+.sheet-note{margin-top:4px;font-size:10.5px;color:var(--muted2);
   line-height:1.5}
 
 /* ---------- 气泡通知 ---------- */
@@ -1132,12 +1139,25 @@ async function loadUpdateMirrors(upd, force){
   $('#mirrorRetest').disabled = false;
 }
 
+function positionMirrorSheet(){
+  const bar = $('#updMirrorBar');
+  const panel = $('#mirrorSheetPanel');
+  const modal = document.querySelector('.update-modal');
+  if (!bar || !panel || !modal) return;
+  const top = bar.offsetTop + bar.offsetHeight + 8;
+  panel.style.top = top + 'px';
+  // 贴近窗口底部时收窄面板、让列表内部滚动，弹窗与按钮位置保持不变
+  const topAbs = modal.getBoundingClientRect().top + top;
+  panel.style.maxHeight = Math.max(150, window.innerHeight - topAbs - 6) + 'px';
+}
 function openMirrorSheet(){
   if (!updMirrorData && !updMirrorLoading) return;
   renderMirrorSheet();
+  positionMirrorSheet();
   $('#mirrorSheetPanel').classList.add('show');
   $('#updMirrorOpen').textContent = '收起';
 }
+window.addEventListener('resize', () => { if (mirrorSheetOpen()) positionMirrorSheet(); });
 $('#updMirrorOpen').onclick = () => {
   if (mirrorSheetOpen()) closeMirrorSheet(); else openMirrorSheet();
 };
