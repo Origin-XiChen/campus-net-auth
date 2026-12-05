@@ -436,7 +436,7 @@ input{font-family:inherit;font-size:inherit}
   transition:all .38s cubic-bezier(.22,1,.36,1);z-index:999;
   max-width:460px;line-height:1.5;
 }
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
 
 /* ---------- 加载遮罩 ---------- */
 .spin{
@@ -861,6 +861,8 @@ const esc = (s) => String(s == null ? '' : s).replace(/[<>&"']/g,
 // 门户认证异常自愈事件的"已提醒"时间戳：同一条事件只弹一次界面气泡，
 // 避免守护持续探测期间重复弹窗
 let lastFixToastT = 0;
+let toastUntil = 0;
+let toastRemain = 0;
 function toast(msg, ms){
   const el = $('#toast');
   // 安全：msg 可能包含门户/服务端返回的字符串（如认证失败原因），
@@ -868,8 +870,21 @@ function toast(msg, ms){
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), ms || 3000);
+  toastRemain = ms || 3000;
+  toastUntil = Date.now() + toastRemain;
+  toastTimer = setTimeout(() => el.classList.remove('show'), toastRemain);
 }
+// 悬停暂停消失计时，移出后按剩余时间继续
+$('#toast').addEventListener('mouseenter', () => {
+  if (!$('#toast').classList.contains('show')) return;
+  clearTimeout(toastTimer);
+  toastRemain = Math.max(800, toastUntil - Date.now());
+});
+$('#toast').addEventListener('mouseleave', () => {
+  if (!$('#toast').classList.contains('show')) return;
+  toastUntil = Date.now() + toastRemain;
+  toastTimer = setTimeout(() => $('#toast').classList.remove('show'), toastRemain);
+});
 
 /* ---------- 自绘确认对话框（替代原生 confirm）---------- */
 function confirmDialog({title, html, okText, onOk}){

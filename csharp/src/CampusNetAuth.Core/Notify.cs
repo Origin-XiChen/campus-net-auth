@@ -25,6 +25,8 @@ public sealed class NotifyRequest
     public string Message { get; init; } = "";
     public string? Context { get; init; }
     public bool ShowOpenSettings { get; init; }
+    /// <summary>点击横幅（成功卡无按钮）时直接打开主界面，如「发现新版本」。</summary>
+    public bool OpenUiOnClick { get; init; }
     public int AutoCloseSeconds { get; init; } = 6;
 }
 

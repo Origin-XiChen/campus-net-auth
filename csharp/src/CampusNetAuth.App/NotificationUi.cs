@@ -164,6 +164,7 @@ internal sealed class NotificationForm : ShadowForm
     private int _startX;
     private int _targetX;
     private long _holdUntil;
+    private double _lastTickMs;
 
     public NotificationForm(NotifyRequest request)
     {
@@ -277,11 +278,21 @@ internal sealed class NotificationForm : ShadowForm
             Controls.Add(cancel);
         }
 
-        Click += (_, _) => { if (success) CloseAnimated(); };
+        // 成功卡整卡可点：更新提示 → 打开主界面；其余仅关闭
+        void OnSuccessClick(object? _, EventArgs __)
+        {
+            if (!success) return;
+            if (_request.OpenUiOnClick) NotificationUi.OpenMainSettings();
+            CloseAnimated();
+        }
+        Click += OnSuccessClick;
         foreach (Control c in Controls)
         {
-            if (success) c.Click += (_, _) => CloseAnimated();
+            if (!success) continue;
+            c.Click += OnSuccessClick;
+            if (_request.OpenUiOnClick) c.Cursor = Cursors.Hand;
         }
+        if (success && _request.OpenUiOnClick) Cursor = Cursors.Hand;
         _timer.Tick += OnTick;
         Shown += (_, _) => BeginShow();
         Resize += (_, _) => UpdateRegion();
@@ -317,6 +328,7 @@ internal sealed class NotificationForm : ShadowForm
         Left = _startX;
         _phase = 0;
         _clock.Restart();
+        _lastTickMs = 0;
         _timer.Start();
     }
 
@@ -331,6 +343,8 @@ internal sealed class NotificationForm : ShadowForm
     private void OnTick(object? sender, EventArgs e)
     {
         var now = _clock.Elapsed.TotalMilliseconds;
+        var deltaMs = Math.Max(0, now - _lastTickMs);
+        _lastTickMs = now;
         switch (_phase)
         {
             case 0:
@@ -346,6 +360,9 @@ internal sealed class NotificationForm : ShadowForm
                 break;
             }
             case 1:
+                // 鼠标悬停在横幅上时暂停消失计时（移出后继续剩余时间）
+                if (ClientRectangle.Contains(PointToClient(Cursor.Position)))
+                    _holdUntil += (long)deltaMs;
                 if (Environment.TickCount64 >= _holdUntil) CloseAnimated();
                 break;
             case 2:

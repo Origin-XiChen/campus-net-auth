@@ -218,8 +218,9 @@ public static class Daemon
                     Kind = NotifyKind.Success,
                     Position = NotifyPosition.BottomRight,
                     Title = "发现新版本 v" + latest,
-                    Message = "打开主界面查看更新公告",
-                    AutoCloseSeconds = 20,
+                    Message = "点击横幅打开主界面查看更新公告",
+                    AutoCloseSeconds = 30,
+                    OpenUiOnClick = true,
                 });
             }
             catch (Exception e)
